@@ -21,7 +21,7 @@ The desktop shell is based on Tauri 2 and Rust so the download engine can be sha
 - Platform-specific Native Messaging host for secure local communication between the extension and desktop client.
 - HTTP/HTTPS downloads, pause/resume, retries, queues, speed limits, and integrity checks.
 - Configurable 1–128 connections when the origin supports byte-range requests; automatic single-connection fallback otherwise.
-- BitTorrent `.torrent` and magnet support through a local engine.
+- **Full BitTorrent support:** import `.torrent` files, open magnet links, create and export `.torrent` files from user-selected files/folders, seed completed torrents, and inspect peers, seeds, trackers, DHT, and transfer statistics.
 - Installers and setup instructions for each supported operating system.
 
 ## Layout
@@ -29,7 +29,7 @@ The desktop shell is based on Tauri 2 and Rust so the download engine can be sha
 - `apps/windows` — current Tauri desktop-shell scaffold; planned to become a shared cross-platform desktop app.
 - `crates/download-core` — Rust download planning primitives.
 - `extension` — Chrome / Edge extension.
-- `docs` — architecture, platform support, and roadmap.
+- `docs` — architecture, platform support, BT specification, and roadmap.
 - `.github/workflows` — continuous integration.
 
 ## Build the Rust core
@@ -51,8 +51,8 @@ Install the Tauri 2 prerequisites for your operating system before building the 
 
 The extension scaffold supports an explicit context-menu handoff. Full desktop handoff requires a Native Messaging host, which is not yet implemented.
 
-## Security
+## Security and responsible sharing
 
-The extension handles user-selected links and opt-in download observation. It does not collect passwords, cookies, or private browsing content, and it does not bypass website access controls.
+The extension handles user-selected links and opt-in download observation. It does not collect passwords, cookies, or private browsing content, and it does not bypass website access controls. The torrent creator hashes files locally and does not upload or publish them automatically. Users choose whether and where to share their generated torrent.
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/PLATFORMS.md](docs/PLATFORMS.md), and [docs/ROADMAP.md](docs/ROADMAP.md). Licensed under MIT; see [LICENSE](LICENSE).
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/PLATFORMS.md](docs/PLATFORMS.md), [docs/BT.md](docs/BT.md), and [docs/ROADMAP.md](docs/ROADMAP.md). Licensed under MIT; see [LICENSE](LICENSE).
