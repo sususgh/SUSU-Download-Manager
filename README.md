@@ -1,38 +1,58 @@
 # SUSU Download Manager
 
-A Windows-first open-source download manager with a Chromium browser extension and a local download engine.
+A cross-platform open-source download manager targeting Windows 10, Windows 11, and Linux, with Chromium browser integration and a shared Rust download engine.
 
-> Status: early development. This repository is not yet a released installer. The initial commit establishes the project structure, segmentation planner, extension scaffold, architecture, and CI checks.
+> **Development status:** early development. This repository is not yet a released installer. The current codebase contains the initial project structure, download segmentation planner, browser-extension scaffold, architecture notes, and CI configuration. Platform support below describes the project targets, not a claim that installers have already been built or tested on every OS.
+
+## Supported platform targets
+
+| Platform | Planned package formats | Notes |
+|---|---|---|
+| Windows 11 | `.exe` installer, `.msi` | Native desktop application and local browser bridge |
+| Windows 10 | `.exe` installer, `.msi` | Target Windows 10 1809 or later; validate on clean Windows 10 images before release |
+| Linux | `.AppImage`, `.deb` | Shared Rust engine; package and desktop integration depend on distribution |
+
+The desktop shell is based on Tauri 2 and Rust so the download engine can be shared across Windows and Linux. Linux packaging and native messaging registration will use platform-specific installers/scripts where required.
 
 ## Planned features
-- Windows desktop download manager.
-- Chrome and Microsoft Edge extension (Manifest V3).
-- Secure local bridge between extension and Windows companion.
+
+- Windows 10, Windows 11, and Linux desktop clients.
+- Chrome and Microsoft Edge extension (Manifest V3), where the browser is available.
+- Platform-specific Native Messaging host for secure local communication between the extension and desktop client.
 - HTTP/HTTPS downloads, pause/resume, retries, queues, speed limits, and integrity checks.
 - Configurable 1–128 connections when the origin supports byte-range requests; automatic single-connection fallback otherwise.
-- BitTorrent .torrent and magnet support.
+- BitTorrent `.torrent` and magnet support through a local engine.
+- Installers and setup instructions for each supported operating system.
 
 ## Layout
-- apps/windows — Tauri 2 Windows desktop shell and interface.
-- crates/download-core — Rust download planning primitives.
-- extension — Chrome / Edge extension.
-- docs — architecture and roadmap.
-- .github/workflows — continuous integration.
 
-## Build the core
+- `apps/windows` — current Tauri desktop-shell scaffold; planned to become a shared cross-platform desktop app.
+- `crates/download-core` — Rust download planning primitives.
+- `extension` — Chrome / Edge extension.
+- `docs` — architecture, platform support, and roadmap.
+- `.github/workflows` — continuous integration.
+
+## Build the Rust core
+
 Install stable Rust, then run:
 
     cargo fmt --all -- --check
     cargo test --workspace
 
-## Load the extension for development
-1. Open chrome://extensions or edge://extensions.
-2. Enable Developer mode.
-3. Choose Load unpacked and select the extension directory.
+## Desktop build prerequisites
 
-The extension scaffold supports an explicit context-menu handoff. Full desktop handoff requires the Native Messaging host, which is not yet implemented.
+Install the Tauri 2 prerequisites for your operating system before building the desktop shell. Linux builds require the relevant system webview and development libraries for the target distribution. See the official Tauri prerequisites documentation: https://v2.tauri.app/start/prerequisites/
+
+## Load the extension for development
+
+1. Open `chrome://extensions` or `edge://extensions`.
+2. Enable Developer mode.
+3. Choose **Load unpacked** and select the `extension` directory.
+
+The extension scaffold supports an explicit context-menu handoff. Full desktop handoff requires a Native Messaging host, which is not yet implemented.
 
 ## Security
-The extension handles user-selected links and opt-in download observation. It does not collect passwords, cookies, or private browsing content, and does not bypass website access controls.
 
-See docs/ARCHITECTURE.md and docs/ROADMAP.md. Licensed under MIT; see LICENSE.
+The extension handles user-selected links and opt-in download observation. It does not collect passwords, cookies, or private browsing content, and it does not bypass website access controls.
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/PLATFORMS.md](docs/PLATFORMS.md), and [docs/ROADMAP.md](docs/ROADMAP.md). Licensed under MIT; see [LICENSE](LICENSE).
