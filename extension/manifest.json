@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "SUSU Download Manager",
+  "version": "0.1.0",
+  "description": "Send user-selected downloads to SUSU Download Manager for Windows.",
+  "permissions": ["contextMenus", "downloads", "nativeMessaging", "storage"],
+  "background": {
+    "service_worker": "service-worker.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "SUSU Download Manager"
+  }
+}
