@@ -13,6 +13,7 @@ A Windows-first open-source download manager with a Chromium browser extension a
 - BitTorrent .torrent and magnet support.
 
 ## Layout
+- apps/windows — Tauri 2 Windows desktop shell and interface.
 - crates/download-core — Rust download planning primitives.
 - extension — Chrome / Edge extension.
 - docs — architecture and roadmap.
