@@ -1,7 +1,9 @@
 //! Core planning primitives for segmented downloads.
 //! The HTTP engine must verify that the origin honors Range requests first.
 
-use std::ops::RangeInclusive;\npub mod http;
+use std::ops::RangeInclusive;
+
+pub mod http;
 
 /// Maximum number of concurrent HTTP connections exposed by the product.
 pub const MAX_CONNECTIONS: usize = 128;
@@ -30,7 +32,10 @@ pub fn plan_segments(total_size: u64, connections: usize) -> Vec<Segment> {
     for index in 0..count {
         let extra = u64::from((index as u64) < remainder);
         let end = next_start + base + extra - 1;
-        segments.push(Segment { index, bytes: next_start..=end });
+        segments.push(Segment {
+            index,
+            bytes: next_start..=end,
+        });
         next_start = end + 1;
     }
 
@@ -51,7 +56,10 @@ mod tests {
             assert_eq!(*pair[0].bytes.end() + 1, *pair[1].bytes.start());
         }
         assert_eq!(
-            segments.iter().map(|s| s.bytes.end() - s.bytes.start() + 1).sum::<u64>(),
+            segments
+                .iter()
+                .map(|s| s.bytes.end() - s.bytes.start() + 1)
+                .sum::<u64>(),
             1_000
         );
     }
