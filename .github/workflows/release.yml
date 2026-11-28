@@ -23,9 +23,11 @@ jobs:
       - name: Install Tauri CLI
         run: cargo install tauri-cli --version "^2" --locked
       - name: Generate application icons
-        run: cargo tauri icon apps/windows/icons/icon.svg --output apps/windows/icons
+        working-directory: apps/windows
+        run: cargo tauri icon icons/icon.svg --output icons
       - name: Build MSI and NSIS installers
-        run: cargo tauri build --manifest-path apps/windows/Cargo.toml --bundles msi,nsis
+        working-directory: apps/windows
+        run: cargo tauri build --bundles msi,nsis
       - name: Upload Windows installers
         uses: actions/upload-artifact@v4
         with:
@@ -54,9 +56,11 @@ jobs:
       - name: Install Tauri CLI
         run: cargo install tauri-cli --version "^2" --locked
       - name: Generate application icons
-        run: cargo tauri icon apps/windows/icons/icon.svg --output apps/windows/icons
+        working-directory: apps/windows
+        run: cargo tauri icon icons/icon.svg --output icons
       - name: Build DEB and AppImage packages
-        run: cargo tauri build --manifest-path apps/windows/Cargo.toml --bundles deb,appimage
+        working-directory: apps/windows
+        run: cargo tauri build --bundles deb,appimage
       - name: Upload Linux packages
         uses: actions/upload-artifact@v4
         with:
