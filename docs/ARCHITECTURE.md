@@ -5,7 +5,8 @@
 2. Download core — HTTP capability probing, range planning, concurrent workers, retry/resume state, checksums, and speed limiting.
 3. Browser extension — Chromium Manifest V3 extension for Chrome and Edge, with explicit context-menu handoff and opt-in download observation.
 4. Native Messaging host — OS-specific local bridge that validates messages and accepts explicitly requested tasks.
-5. Torrent adapter — isolated BitTorrent engine integration for .torrent and magnet tasks, torrent creation, and seeding.\n6. Browser media adapter — detects user-selected, directly accessible media sources and hands them to the shared download core.
+5. Torrent adapter — isolated BitTorrent engine integration for .torrent and magnet tasks, torrent creation, and seeding.
+6. Browser media adapter — detects user-selected, directly accessible media sources and hands them to the shared download core.
 
 ## HTTP segmentation
 The setting allows 1–128 connections. Do not assume a server supports segmentation just because HEAD advertises it. Verify a byte-range request, validate HTTP 206 and Content-Range, and fall back to one connection if support is absent or inconsistent.
@@ -25,7 +26,13 @@ Keep BitTorrent as a dedicated engine adapter behind a stable task API so the UI
 
 Support BitTorrent v1 first; evaluate v2 and hybrid torrents as a separately tested compatibility milestone. Validate generated metadata against known-good clients and verify that the source files still match the generated piece hashes before seeding.
 
-## Web video and image downloads\nUse the browser extension to offer explicit Download video / Download image actions for detected media elements and links. Support direct media files and non-DRM HLS/DASH streams only when accessible to the user. For HLS/DASH, schedule media segments and preserve initialization/timing metadata for safe assembly or remuxing. Reuse the HTTP core's range probe and 1–128 connection ceiling for direct files; use sequential fallback when range support or manifest semantics require it. A one-click image mode is optional and disabled by default so normal page clicks are not hijacked. Never bypass DRM, paywalls, login requirements, or other access controls.\n\n## Native host task handoff\nThe `native-host` workspace crate implements Chromium Native Messaging framing and validates incoming enqueue messages. It atomically writes accepted HTTP(S) tasks into a per-user inbox. The desktop application must watch and consume this inbox before browser handoff becomes end-to-end; installers must also register the host manifest with the exact extension origin.\n\n## Local bridge security
+## Web video and image downloads
+Use the browser extension to offer explicit Download video / Download image actions for detected media elements and links. Support direct media files and non-DRM HLS/DASH streams only when accessible to the user. For HLS/DASH, schedule media segments and preserve initialization/timing metadata for safe assembly or remuxing. Reuse the HTTP core's range probe and 1–128 connection ceiling for direct files; use sequential fallback when range support or manifest semantics require it. A one-click image mode is optional and disabled by default so normal page clicks are not hijacked. Never bypass DRM, paywalls, login requirements, or other access controls.
+
+## Native host task handoff
+The `native-host` workspace crate implements Chromium Native Messaging framing and validates incoming enqueue messages. It atomically writes accepted HTTP(S) tasks into a per-user inbox. The desktop application must watch and consume this inbox before browser handoff becomes end-to-end; installers must also register the host manifest with the exact extension origin.
+
+## Local bridge security
 - Use Chrome/Edge Native Messaging with a narrowly scoped host manifest.
 - Validate every message and cap message sizes.
 - Never request or transmit browser cookies, passwords, authorization headers, or page DOM content.
