@@ -1,14 +1,15 @@
 {
   "manifest_version": 3,
   "name": "SUSU Download Manager",
-  "version": "0.1.0",
-  "description": "Send user-selected downloads to SUSU Download Manager for Windows.",
-  "permissions": ["contextMenus", "downloads", "nativeMessaging", "storage"],
-  "background": {
-    "service_worker": "service-worker.js",
-    "type": "module"
-  },
-  "action": {
-    "default_title": "SUSU Download Manager"
-  }
+  "version": "0.2.0",
+  "description": "Detect page download resources and send selected links directly to the SUSU desktop downloader.",
+  "permissions": ["activeTab", "contextMenus", "downloads", "nativeMessaging", "storage"],
+  "host_permissions": ["http://*/*", "https://*/*"],
+  "background": { "service_worker": "service-worker.js", "type": "module" },
+  "action": { "default_title": "SUSU Download Manager", "default_popup": "popup.html" },
+  "content_scripts": [{
+    "matches": ["http://*/*", "https://*/*"],
+    "js": ["content.js"],
+    "run_at": "document_idle"
+  }]
 }
