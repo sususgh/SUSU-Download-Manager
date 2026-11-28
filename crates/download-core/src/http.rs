@@ -2,50 +2,126 @@
 use crate::plan_segments;
 use reqwest::blocking::Client;
 use reqwest::header::{ACCEPT_RANGES, CONTENT_LENGTH, CONTENT_RANGE, RANGE};
-use std::{fs::File, io::{self, Read, Seek, SeekFrom, Write}, path::Path,  thread, time::Duration};
+use std::{
+    fs::File,
+    io::{self, Seek, SeekFrom, Write},
+    path::Path,
+    thread,
+    time::Duration,
+};
 
 #[derive(Debug)]
-pub enum DownloadError { Http(reqwest::Error), Io(io::Error), RangeNotSupported, InvalidRange, WorkerPanicked }
-impl From<reqwest::Error> for DownloadError { fn from(e:reqwest::Error)->Self{Self::Http(e)} }
-impl From<io::Error> for DownloadError { fn from(e:io::Error)->Self{Self::Io(e)} }
+pub enum DownloadError {
+    Http(reqwest::Error),
+    Io(io::Error),
+    RangeNotSupported,
+    InvalidRange,
+    WorkerPanicked,
+}
+
+impl From<reqwest::Error> for DownloadError {
+    fn from(error: reqwest::Error) -> Self {
+        Self::Http(error)
+    }
+}
+
+impl From<io::Error> for DownloadError {
+    fn from(error: io::Error) -> Self {
+        Self::Io(error)
+    }
+}
 
 /// Downloads a directly accessible HTTP(S) resource. Multi-connection mode is used
 /// only when HEAD advertises byte ranges and every ranged GET returns HTTP 206.
 /// Otherwise it safely falls back to one sequential GET.
-pub fn download_http(url:&str,destination:impl AsRef<Path>,connections:usize)->Result<(),DownloadError>{
-    let client=Client::builder().user_agent("SUSU-Download-Manager/0.1").timeout(Duration::from_secs(60)).build()?;
-    let head=client.head(url).send()?;
-    let len=head.headers().get(CONTENT_LENGTH).and_then(|v|v.to_str().ok()).and_then(|v|v.parse::<u64>().ok());
-    let ranges=head.headers().get(ACCEPT_RANGES).and_then(|v|v.to_str().ok()).map(|v|v.eq_ignore_ascii_case("bytes")).unwrap_or(false);
-    if !head.status().is_success(){return Err(DownloadError::RangeNotSupported);}
-    let Some(total)=len else { return sequential(&client,url,destination.as_ref()); };
-    if !ranges || connections<=1 || total==0 { return sequential(&client,url,destination.as_ref()); }
-    let segments=plan_segments(total,connections);
-    let destination=destination.as_ref().to_path_buf();
-    let file=File::create(&destination)?;
+pub fn download_http(
+    url: &str,
+    destination: impl AsRef<Path>,
+    connections: usize,
+) -> Result<(), DownloadError> {
+    let client = Client::builder()
+        .user_agent("SUSU-Download-Manager/0.1")
+        .timeout(Duration::from_secs(60))
+        .build()?;
+    let head = client.head(url).send()?;
+    let len = head
+        .headers()
+        .get(CONTENT_LENGTH)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.parse::<u64>().ok());
+    let ranges = head
+        .headers()
+        .get(ACCEPT_RANGES)
+        .and_then(|value| value.to_str().ok())
+        .map(|value| value.eq_ignore_ascii_case("bytes"))
+        .unwrap_or(false);
+
+    if !head.status().is_success() {
+        return Err(DownloadError::RangeNotSupported);
+    }
+    let Some(total) = len else {
+        return sequential(&client, url, destination.as_ref());
+    };
+    if !ranges || connections <= 1 || total == 0 {
+        return sequential(&client, url, destination.as_ref());
+    }
+
+    let segments = plan_segments(total, connections);
+    let destination = destination.as_ref().to_path_buf();
+    let file = File::create(&destination)?;
     file.set_len(total)?;
     drop(file);
-    let mut workers=Vec::new();
+
+    let mut workers = Vec::new();
     for segment in segments {
-        let client=client.clone(); let url=url.to_owned(); let destination=destination.clone();
-        workers.push(thread::spawn(move||->Result<(),DownloadError>{
-            let start=*segment.bytes.start(); let end=*segment.bytes.end();
-            let mut response=client.get(&url).header(RANGE,format!("bytes={start}-{end}")).send()?;
-            if response.status()!=reqwest::StatusCode::PARTIAL_CONTENT{return Err(DownloadError::InvalidRange);}
-            let expected=format!("bytes {start}-{end}/{total}");
-            let actual=response.headers().get(CONTENT_RANGE).and_then(|v|v.to_str().ok()).unwrap_or("");
-            if actual!=expected{return Err(DownloadError::InvalidRange);}
-            let mut output=std::fs::OpenOptions::new().write(true).open(&destination)?;
+        let client = client.clone();
+        let url = url.to_owned();
+        let destination = destination.clone();
+        workers.push(thread::spawn(move || -> Result<(), DownloadError> {
+            let start = *segment.bytes.start();
+            let end = *segment.bytes.end();
+            let mut response = client
+                .get(&url)
+                .header(RANGE, format!("bytes={start}-{end}"))
+                .send()?;
+            if response.status() != reqwest::StatusCode::PARTIAL_CONTENT {
+                return Err(DownloadError::InvalidRange);
+            }
+            let expected = format!("bytes {start}-{end}/{total}");
+            let actual = response
+                .headers()
+                .get(CONTENT_RANGE)
+                .and_then(|value| value.to_str().ok())
+                .unwrap_or("");
+            if actual != expected {
+                return Err(DownloadError::InvalidRange);
+            }
+
+            let mut output = std::fs::OpenOptions::new()
+                .write(true)
+                .open(&destination)?;
             output.seek(SeekFrom::Start(start))?;
-            let copied=io::copy(&mut response,&mut output)?;
-            if copied!=end-start+1{return Err(DownloadError::InvalidRange);}
-            output.flush()?; Ok(())
+            let copied = io::copy(&mut response, &mut output)?;
+            if copied != end - start + 1 {
+                return Err(DownloadError::InvalidRange);
+            }
+            output.flush()?;
+            Ok(())
         }));
     }
-    for worker in workers { worker.join().map_err(|_|DownloadError::WorkerPanicked)??; }
+
+    for worker in workers {
+        worker
+            .join()
+            .map_err(|_| DownloadError::WorkerPanicked)??;
+    }
     Ok(())
 }
-fn sequential(client:&Client,url:&str,path:&Path)->Result<(),DownloadError>{
-    let mut response=client.get(url).send()?.error_for_status()?;
-    let mut file=File::create(path)?; io::copy(&mut response,&mut file)?; file.flush()?; Ok(())
+
+fn sequential(client: &Client, url: &str, path: &Path) -> Result<(), DownloadError> {
+    let mut response = client.get(url).send()?.error_for_status()?;
+    let mut file = File::create(path)?;
+    io::copy(&mut response, &mut file)?;
+    file.flush()?;
+    Ok(())
 }
