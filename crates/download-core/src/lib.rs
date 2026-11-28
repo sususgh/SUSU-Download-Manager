@@ -1,7 +1,7 @@
 //! Core planning primitives for segmented downloads.
 //! The HTTP engine must verify that the origin honors Range requests first.
 
-use std::ops::RangeInclusive;
+use std::ops::RangeInclusive;\npub mod http;
 
 /// Maximum number of concurrent HTTP connections exposed by the product.
 pub const MAX_CONNECTIONS: usize = 128;
