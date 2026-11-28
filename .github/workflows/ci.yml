@@ -29,6 +29,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - name: Generate build-time Windows icon
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          New-Item -ItemType Directory -Force apps/windows/icons | Out-Null
+          $bitmap = New-Object System.Drawing.Bitmap 64, 64
+          $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+          $graphics.Clear([System.Drawing.Color]::FromArgb(28, 91, 150))
+          $graphics.Dispose()
+          $icon = [System.Drawing.Icon]::FromHandle($bitmap.GetHicon())
+          $stream = [System.IO.File]::Create("apps/windows/icons/icon.ico")
+          $icon.Save($stream)
+          $stream.Dispose()
+          $icon.Dispose()
+          $bitmap.Dispose()
       - name: Check Tauri desktop application
         run: cargo check --manifest-path apps/windows/Cargo.toml
 
