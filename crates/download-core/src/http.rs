@@ -2,7 +2,7 @@
 use crate::plan_segments;
 use reqwest::blocking::Client;
 use reqwest::header::{ACCEPT_RANGES, CONTENT_LENGTH, CONTENT_RANGE, RANGE};
-use std::{fs::File, io::{self, Read, Seek, SeekFrom, Write}, path::Path, sync::{Arc, Mutex}, thread, time::Duration};
+use std::{fs::File, io::{self, Read, Seek, SeekFrom, Write}, path::Path,  thread, time::Duration};
 
 #[derive(Debug)]
 pub enum DownloadError { Http(reqwest::Error), Io(io::Error), RangeNotSupported, InvalidRange, WorkerPanicked }
@@ -21,12 +21,13 @@ pub fn download_http(url:&str,destination:impl AsRef<Path>,connections:usize)->R
     let Some(total)=len else { return sequential(&client,url,destination.as_ref()); };
     if !ranges || connections<=1 || total==0 { return sequential(&client,url,destination.as_ref()); }
     let segments=plan_segments(total,connections);
-    let file=File::create(destination)?;
+    let destination=destination.as_ref().to_path_buf();
+    let file=File::create(&destination)?;
     file.set_len(total)?;
-    let file=Arc::new(Mutex::new(file));
+    drop(file);
     let mut workers=Vec::new();
     for segment in segments {
-        let client=client.clone(); let url=url.to_owned(); let file=Arc::clone(&file);
+        let client=client.clone(); let url=url.to_owned(); let destination=destination.clone();
         workers.push(thread::spawn(move||->Result<(),DownloadError>{
             let start=*segment.bytes.start(); let end=*segment.bytes.end();
             let mut response=client.get(&url).header(RANGE,format!("bytes={start}-{end}")).send()?;
@@ -34,11 +35,11 @@ pub fn download_http(url:&str,destination:impl AsRef<Path>,connections:usize)->R
             let expected=format!("bytes {start}-{end}/{total}");
             let actual=response.headers().get(CONTENT_RANGE).and_then(|v|v.to_str().ok()).unwrap_or("");
             if actual!=expected{return Err(DownloadError::InvalidRange);}
-            let mut guard=file.lock().map_err(|_|io::Error::other("download file lock poisoned"))?;
-            guard.seek(SeekFrom::Start(start))?;
-            let copied=io::copy(&mut response,&mut *guard)?;
+            let mut output=std::fs::OpenOptions::new().write(true).open(&destination)?;
+            output.seek(SeekFrom::Start(start))?;
+            let copied=io::copy(&mut response,&mut output)?;
             if copied!=end-start+1{return Err(DownloadError::InvalidRange);}
-            guard.flush()?; Ok(())
+            output.flush()?; Ok(())
         }));
     }
     for worker in workers { worker.join().map_err(|_|DownloadError::WorkerPanicked)??; }
