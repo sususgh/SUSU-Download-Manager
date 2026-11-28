@@ -1,16 +1,29 @@
 # Architecture
 
 ## Components
-1. Windows desktop shell — task list, categories, queue, settings, progress, and notifications. Tauri 2 with a Rust backend is the proposed direction.
+1. Cross-platform desktop shell — task list, categories, queue, settings, progress, and notifications. Tauri 2 with a Rust backend is the proposed direction for Windows and Linux.
 2. Download core — HTTP capability probing, range planning, concurrent workers, retry/resume state, checksums, and speed limiting.
 3. Browser extension — Chromium Manifest V3 extension for Chrome and Edge, with explicit context-menu handoff and opt-in download observation.
-4. Native Messaging host — Windows-installed local bridge that validates messages and accepts explicitly requested tasks.
-5. Torrent adapter — isolated BitTorrent engine integration for .torrent and magnet tasks.
+4. Native Messaging host — OS-specific local bridge that validates messages and accepts explicitly requested tasks.
+5. Torrent adapter — isolated BitTorrent engine integration for .torrent and magnet tasks, torrent creation, and seeding.
 
 ## HTTP segmentation
 The setting allows 1–128 connections. Do not assume a server supports segmentation just because HEAD advertises it. Verify a byte-range request, validate HTTP 206 and Content-Range, and fall back to one connection if support is absent or inconsistent.
 
 128 is a configurable ceiling, not a promise of higher speed. Use a conservative default and respect server limits, retries, and user speed caps.
+
+## BitTorrent subsystem
+Keep BitTorrent as a dedicated engine adapter behind a stable task API so the UI and task database do not depend on one engine's internal types. Required operations:
+
+- Add a task from a local .torrent file or magnet URI.
+- Resolve magnet metadata and display name, file list, total size, trackers, and info hash.
+- Download selected files/pieces with piece verification and safe resume data.
+- Create .torrent metadata from a user-selected file or directory; calculate piece hashes locally and let the user set piece size, tracker announce URLs, and private/public torrent flag.
+- Export the resulting .torrent file to a user-selected destination. Never publish or announce a newly created torrent until the user explicitly starts seeding.
+- Seed completed data with upload limits, pause/resume, and optional ratio/time stop rules.
+- Display peers, seeds, swarm availability, tracker/DHT state, and upload/download rates.
+
+Support BitTorrent v1 first; evaluate v2 and hybrid torrents as a separately tested compatibility milestone. Validate generated metadata against known-good clients and verify that the source files still match the generated piece hashes before seeding.
 
 ## Local bridge security
 - Use Chrome/Edge Native Messaging with a narrowly scoped host manifest.
@@ -21,4 +34,4 @@ The setting allows 1–128 connections. Do not assume a server supports segmenta
 - If a loopback listener is ever added, bind only to loopback and protect it with an installation-time pairing token.
 
 ## Persistence and packaging
-The planned task database stores URLs, output paths, segment state, timestamps, retry counts, and integrity metadata. The Windows installer will install the desktop application, register the Native Messaging host, and provide repair/uninstall behavior.
+The planned task database stores URLs, output paths, segment state, timestamps, retry counts, and integrity metadata. Torrent tasks additionally store info hash, selected files, piece verification state, tracker/DHT metadata, and seeding preferences. Platform-specific installers register the desktop app and Native Messaging host and provide repair/uninstall behavior.
