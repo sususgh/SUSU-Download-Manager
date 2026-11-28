@@ -97,9 +97,7 @@ pub fn download_http(
                 return Err(DownloadError::InvalidRange);
             }
 
-            let mut output = std::fs::OpenOptions::new()
-                .write(true)
-                .open(&destination)?;
+            let mut output = std::fs::OpenOptions::new().write(true).open(&destination)?;
             output.seek(SeekFrom::Start(start))?;
             let copied = io::copy(&mut response, &mut output)?;
             if copied != end - start + 1 {
@@ -111,9 +109,7 @@ pub fn download_http(
     }
 
     for worker in workers {
-        worker
-            .join()
-            .map_err(|_| DownloadError::WorkerPanicked)??;
+        worker.join().map_err(|_| DownloadError::WorkerPanicked)??;
     }
     Ok(())
 }
