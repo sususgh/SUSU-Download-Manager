@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#111827">
+  <title>SUSU Download Manager</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-mark">S</span><div><strong>SUSU</strong><small>DOWNLOAD MANAGER</small></div></div>
+      <div class="side-label">下载管理</div>
+      <nav>
+        <a class="active" href="#"><span>▤</span> 全部任务 <b>0</b></a>
+        <a href="#"><span>↓</span> 正在下载</a>
+        <a href="#"><span>Ⅱ</span> 已暂停</a>
+        <a href="#"><span>✓</span> 已完成</a>
+        <a href="#"><span>!</span> 下载失败</a>
+      </nav>
+      <div class="side-label category-label">分类</div>
+      <nav>
+        <a href="#"><span>▧</span> 文档</a>
+        <a href="#"><span>▣</span> 视频</a>
+        <a href="#"><span>♫</span> 音乐</a>
+        <a href="#"><span>▦</span> 压缩包</a>
+        <a href="#"><span>◈</span> 程序</a>
+      </nav>
+      <div class="sidebar-bottom"><span class="status-dot"></span> 本地引擎：开发中</div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div><div class="eyebrow">DOWNLOAD CENTER</div><h1>下载管理</h1></div>
+        <div class="top-actions"><span class="version">预览版 0.1.0</span><button class="settings" type="button" disabled>⚙ 设置</button></div>
+      </header>
+      <section class="toolbar">
+        <button class="primary" type="button" disabled>＋ 新建下载</button>
+        <button type="button" disabled>▶ 开始</button>
+        <button type="button" disabled>Ⅱ 暂停</button>
+        <button type="button" disabled>× 删除</button>
+        <div class="toolbar-spacer"></div>
+        <span class="engine-pill"><i></i> 下载引擎尚未接入</span>
+      </section>
+      <section class="summary">
+        <div class="metric"><span>总任务</span><strong>0</strong><small>全部下载任务</small></div>
+        <div class="metric"><span>下载速度</span><strong>— <em>MB/s</em></strong><small>等待引擎连接</small></div>
+        <div class="metric"><span>已下载</span><strong>0 <em>B</em></strong><small>累计数据</small></div>
+        <div class="metric"><span>活动连接</span><strong>0 <em>/ 128</em></strong><small>最大连接数可配置</small></div>
+      </section>
+      <section class="tasks">
+        <div class="task-heading"><div><h2>下载任务</h2><p>管理、监控和控制你的下载内容</p></div><div class="search">⌕ <span>搜索任务</span></div></div>
+        <div class="table-head"><span>文件名称</span><span>大小</span><span>进度</span><span>速度</span><span>状态</span></div>
+        <div class="empty"><div class="empty-icon">⇩</div><strong>还没有下载任务</strong><p>下载引擎接入后，你的任务将在这里显示。</p></div>
+      </section>
+      <footer><span><i class="status-dot"></i> 桌面界面已启动</span><span>HTTP 多线程上限：128 · BitTorrent：计划中</span></footer>
+    </main>
+  </div>
+</body>
+</html>
