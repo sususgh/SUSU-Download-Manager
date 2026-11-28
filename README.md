@@ -19,7 +19,9 @@ The desktop shell is based on Tauri 2 and Rust so the download engine can be sha
 - Windows 10, Windows 11, and Linux desktop clients.
 - Chrome and Microsoft Edge extension (Manifest V3), where the browser is available.
 - Platform-specific Native Messaging host for secure local communication between the extension and desktop client.
-- HTTP/HTTPS downloads, pause/resume, retries, queues, speed limits, and integrity checks.\n- Browser-assisted downloads of directly accessible video/audio, non-DRM HLS/DASH streams, and images; image context-menu download plus optional one-click image mode.\n- Multi-connection media downloads up to the configured 1–128 ceiling when the origin supports byte ranges; safe sequential fallback otherwise.
+- HTTP/HTTPS downloads, pause/resume, retries, queues, speed limits, and integrity checks.
+- Browser-assisted downloads of directly accessible video/audio, non-DRM HLS/DASH streams, and images; image context-menu download plus optional one-click image mode.
+- Multi-connection media downloads up to the configured 1–128 ceiling when the origin supports byte ranges; safe sequential fallback otherwise.
 - Configurable 1–128 connections when the origin supports byte-range requests; automatic single-connection fallback otherwise.
 - **Full BitTorrent support:** import `.torrent` files, open magnet links, create and export `.torrent` files from user-selected files/folders, seed completed torrents, and inspect peers, seeds, trackers, DHT, and transfer statistics.
 - Installers and setup instructions for each supported operating system.
