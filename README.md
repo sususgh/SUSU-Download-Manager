@@ -30,7 +30,7 @@ The desktop shell is based on Tauri 2 and Rust so the download engine can be sha
 
 - `apps/windows` — current Tauri desktop-shell scaffold; planned to become a shared cross-platform desktop app.
 - `crates/download-core` — Rust download planning primitives.
-- `extension` — Chrome / Edge extension.
+- `extension` — Chrome / Edge extension.\n- `native-host` — Rust Native Messaging bridge; currently persists validated tasks to a local inbox pending desktop-consumer integration.
 - `docs` — architecture, platform support, BT specification, and roadmap.
 - `.github/workflows` — continuous integration.
 
@@ -51,7 +51,7 @@ Install the Tauri 2 prerequisites for your operating system before building the 
 2. Enable Developer mode.
 3. Choose **Load unpacked** and select the `extension` directory.
 
-The extension scaffold supports an explicit context-menu handoff. Full desktop handoff requires a Native Messaging host, which is not yet implemented.
+The extension scaffold supports an explicit context-menu handoff. The Native Messaging host is implemented as an initial task-inbox bridge. The desktop inbox consumer and OS-specific host registration are still required for end-to-end downloads.
 
 ## Security and responsible sharing
 
