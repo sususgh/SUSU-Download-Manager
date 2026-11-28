@@ -45,7 +45,10 @@ fn read_message() -> io::Result<Option<Vec<u8>>> {
     }
     let size = u32::from_le_bytes(header) as usize;
     if size == 0 || size > MAX_MESSAGE {
-        return Err(io::Error::new(io::ErrorKind::InvalidData, "invalid message size"));
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "invalid message size",
+        ));
     }
     let mut body = vec![0; size];
     stdin.read_exact(&mut body)?;
@@ -53,8 +56,8 @@ fn read_message() -> io::Result<Option<Vec<u8>>> {
 }
 
 fn write_reply(reply: Reply) -> io::Result<()> {
-    let body = serde_json::to_vec(&reply)
-        .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+    let body =
+        serde_json::to_vec(&reply).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
     let size = u32::try_from(body.len())
         .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "reply too large"))?;
     let mut stdout = io::stdout().lock();
@@ -65,10 +68,12 @@ fn write_reply(reply: Reply) -> io::Result<()> {
 
 fn data_dir() -> io::Result<PathBuf> {
     #[cfg(target_os = "windows")]
-    let base = env::var_os("APPDATA").map(PathBuf::from)
+    let base = env::var_os("APPDATA")
+        .map(PathBuf::from)
         .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "APPDATA is not set"))?;
     #[cfg(not(target_os = "windows"))]
-    let base = env::var_os("XDG_DATA_HOME").map(PathBuf::from)
+    let base = env::var_os("XDG_DATA_HOME")
+        .map(PathBuf::from)
         .or_else(|| env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))
         .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no user data directory"))?;
     Ok(base.join("SUSU-Download-Manager").join("inbox"))
@@ -83,8 +88,10 @@ fn enqueue(item: Item) -> Result<(), String> {
     }
     let dir = data_dir().map_err(|e| e.to_string())?;
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let stamp = SystemTime::now().duration_since(UNIX_EPOCH)
-        .map_err(|e| e.to_string())?.as_nanos();
+    let stamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(|e| e.to_string())?
+        .as_nanos();
     let name = format!("browser-{stamp}-{}.json", std::process::id());
     let path = dir.join(name);
     let temp = path.with_extension("tmp");
@@ -105,8 +112,16 @@ fn main() -> io::Result<()> {
                 enqueue(msg.item)
             });
         let reply = match result {
-            Ok(()) => Reply { ok: true, queued: true, error: None },
-            Err(error) => Reply { ok: false, queued: false, error: Some(error) },
+            Ok(()) => Reply {
+                ok: true,
+                queued: true,
+                error: None,
+            },
+            Err(error) => Reply {
+                ok: false,
+                queued: false,
+                error: Some(error),
+            },
         };
         write_reply(reply)?;
     }
