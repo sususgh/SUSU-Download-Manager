@@ -23,6 +23,15 @@ jobs:
       - name: Run tests
         run: cargo test --workspace
 
+  desktop-windows:
+    name: Windows desktop shell check
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Check Tauri desktop application
+        run: cargo check --manifest-path apps/windows/Cargo.toml
+
   extension:
     name: Validate browser extension
     runs-on: ubuntu-latest
