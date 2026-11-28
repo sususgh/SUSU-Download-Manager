@@ -13,7 +13,7 @@
 - [ ] Concurrent segment workers with adaptive limits
 - [ ] Pause, resume, retry, and crash recovery
 - [ ] Safe temporary-file management and segment merge
-- [ ] SHA-256 integrity verification
+- [ ] SHA-256 integrity verification\n- [ ] Direct media file downloads with range-aware segmentation (1–128 ceiling)\n- [ ] Browser video/audio and image detection with explicit user-initiated handoff\n- [ ] Non-DRM HLS/DASH segment scheduling and safe assembly/remuxing\n- [ ] Image context-menu download and optional one-click image mode
 - [ ] Queue, category, and speed-limit model
 
 ## Phase 3 — Cross-platform desktop client
