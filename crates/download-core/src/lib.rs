@@ -20,7 +20,8 @@ pub fn plan_segments(total_size: u64, connections: usize) -> Vec<Segment> {
         return Vec::new();
     }
 
-    let count = connections.clamp(1, MAX_CONNECTIONS).min(total_size as usize);
+    let byte_count = usize::try_from(total_size).unwrap_or(usize::MAX);
+    let count = connections.clamp(1, MAX_CONNECTIONS).min(byte_count);
     let base = total_size / count as u64;
     let remainder = total_size % count as u64;
     let mut next_start = 0_u64;
