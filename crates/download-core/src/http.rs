@@ -81,8 +81,10 @@ fn download_http_impl(
     let client = Client::builder()
         .user_agent("SUSU-Download-Manager/0.3")
         .connect_timeout(Duration::from_secs(15))
-        // A total request timeout would incorrectly abort large, otherwise healthy files.
-        .read_timeout(Duration::from_secs(30))
+        // The blocking reqwest client has no per-read idle-timeout builder method.
+        // Disable its default total timeout so large downloads are not cut off;
+        // connection establishment remains bounded by connect_timeout above.
+        .timeout(None)
         .pool_idle_timeout(Duration::from_secs(90))
         .build()?;
 
@@ -225,10 +227,7 @@ fn sequential(
     destination: &Path,
     expected_sha256: Option<&str>,
 ) -> Result<(), DownloadError> {
-    let response = client
-        .get(url)
-        .header(ACCEPT_ENCODING, "identity")
-        .send()?;
+    let response = client.get(url).header(ACCEPT_ENCODING, "identity").send()?;
     sequential_response(response, part_path, destination, expected_sha256)
 }
 
