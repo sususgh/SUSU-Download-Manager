@@ -1,123 +1,196 @@
-//! Concurrent HTTP downloader. Uses byte ranges only after the origin proves support.
+//! Resilient concurrent HTTP(S) downloader.
+//!
+//! Range mode is enabled only after a real GET range probe succeeds. Servers that
+//! ignore Range, omit a usable Content-Range, or do not expose a known length use
+//! the sequential path instead. Partial data is written to a sibling .susu-part
+//! file and is promoted to the destination only after every segment succeeds.
+
 use crate::plan_segments;
-use reqwest::blocking::Client;
-use reqwest::header::{ACCEPT_RANGES, CONTENT_LENGTH, CONTENT_RANGE, RANGE};
+use reqwest::blocking::{Client, Response};
+use reqwest::header::{CONTENT_RANGE, RANGE};
+use reqwest::StatusCode;
 use std::{
-    fs::File,
+    fs::{self, File, OpenOptions},
     io::{self, Seek, SeekFrom, Write},
-    path::Path,
+    path::{Path, PathBuf},
     thread,
     time::Duration,
 };
+
+const MAX_ATTEMPTS: usize = 3;
 
 #[derive(Debug)]
 pub enum DownloadError {
     Http(reqwest::Error),
     Io(io::Error),
-    RangeNotSupported,
     InvalidRange,
     WorkerPanicked,
 }
 
 impl From<reqwest::Error> for DownloadError {
-    fn from(error: reqwest::Error) -> Self {
-        Self::Http(error)
-    }
+    fn from(error: reqwest::Error) -> Self { Self::Http(error) }
 }
-
 impl From<io::Error> for DownloadError {
-    fn from(error: io::Error) -> Self {
-        Self::Io(error)
-    }
+    fn from(error: io::Error) -> Self { Self::Io(error) }
 }
 
-/// Downloads a directly accessible HTTP(S) resource. Multi-connection mode is used
-/// only when HEAD advertises byte ranges and every ranged GET returns HTTP 206.
-/// Otherwise it safely falls back to one sequential GET.
+/// Downloads a directly accessible HTTP(S) resource. Connections are clamped by
+/// the shared planner to 1..=128. Range support is verified with GET bytes=0-0;
+/// each worker independently validates HTTP 206 and its exact Content-Range.
 pub fn download_http(
     url: &str,
     destination: impl AsRef<Path>,
     connections: usize,
 ) -> Result<(), DownloadError> {
+    let destination = destination.as_ref();
+    let part_path = part_path(destination);
     let client = Client::builder()
-        .user_agent("SUSU-Download-Manager/0.1")
-        .timeout(Duration::from_secs(60))
+        .user_agent("SUSU-Download-Manager/0.2")
+        .connect_timeout(Duration::from_secs(15))
+        .timeout(Duration::from_secs(120))
+        .pool_idle_timeout(Duration::from_secs(90))
         .build()?;
-    let head = client.head(url).send()?;
-    let len = head
-        .headers()
-        .get(CONTENT_LENGTH)
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.parse::<u64>().ok());
-    let ranges = head
-        .headers()
-        .get(ACCEPT_RANGES)
-        .and_then(|value| value.to_str().ok())
-        .map(|value| value.eq_ignore_ascii_case("bytes"))
-        .unwrap_or(false);
 
-    if !head.status().is_success() {
-        return Err(DownloadError::RangeNotSupported);
+    let probe = client.get(url).header(RANGE, "bytes=0-0").send()?;
+    if probe.status() != StatusCode::PARTIAL_CONTENT {
+        return sequential_response(probe, &part_path, destination);
     }
-    let Some(total) = len else {
-        return sequential(&client, url, destination.as_ref());
+    let total = match parse_content_range_total(&probe) {
+        Some(total) if total > 0 => total,
+        _ => return sequential(&client, url, &part_path, destination),
     };
-    if !ranges || connections <= 1 || total == 0 {
-        return sequential(&client, url, destination.as_ref());
+    let expected_probe = format!("bytes 0-0/{total}");
+    let actual_probe = probe.headers().get(CONTENT_RANGE)
+        .and_then(|v| v.to_str().ok()).unwrap_or("");
+    if actual_probe != expected_probe {
+        return sequential(&client, url, &part_path, destination);
     }
+    drop(probe);
 
     let segments = plan_segments(total, connections);
-    let destination = destination.as_ref().to_path_buf();
-    let file = File::create(&destination)?;
+    if segments.len() <= 1 {
+        return sequential(&client, url, &part_path, destination);
+    }
+
+    let file = File::create(&part_path)?;
     file.set_len(total)?;
     drop(file);
 
-    let mut workers = Vec::new();
+    let mut workers = Vec::with_capacity(segments.len());
     for segment in segments {
         let client = client.clone();
         let url = url.to_owned();
-        let destination = destination.clone();
-        workers.push(thread::spawn(move || -> Result<(), DownloadError> {
-            let start = *segment.bytes.start();
-            let end = *segment.bytes.end();
-            let mut response = client
-                .get(&url)
+        let path = part_path.clone();
+        workers.push(thread::spawn(move || {
+            fetch_segment(&client, &url, &path, *segment.bytes.start(), *segment.bytes.end(), total)
+        }));
+    }
+
+    let mut first_error = None;
+    for worker in workers {
+        match worker.join() {
+            Ok(Ok(())) => {}
+            Ok(Err(error)) if first_error.is_none() => first_error = Some(error),
+            Err(_) if first_error.is_none() => first_error = Some(DownloadError::WorkerPanicked),
+            _ => {}
+        }
+    }
+    if let Some(error) = first_error {
+        let _ = fs::remove_file(&part_path);
+        return Err(error);
+    }
+
+    promote_part_file(&part_path, destination)?;
+    Ok(())
+}
+
+fn fetch_segment(
+    client: &Client,
+    url: &str,
+    path: &Path,
+    start: u64,
+    end: u64,
+    total: u64,
+) -> Result<(), DownloadError> {
+    let expected_len = end - start + 1;
+    let expected_range = format!("bytes {start}-{end}/{total}");
+    let mut last_error = None;
+
+    for attempt in 0..MAX_ATTEMPTS {
+        let result = (|| {
+            let mut response = client.get(url)
                 .header(RANGE, format!("bytes={start}-{end}"))
                 .send()?;
-            if response.status() != reqwest::StatusCode::PARTIAL_CONTENT {
+            if response.status() != StatusCode::PARTIAL_CONTENT {
                 return Err(DownloadError::InvalidRange);
             }
-            let expected = format!("bytes {start}-{end}/{total}");
-            let actual = response
-                .headers()
-                .get(CONTENT_RANGE)
-                .and_then(|value| value.to_str().ok())
-                .unwrap_or("");
-            if actual != expected {
+            let actual = response.headers().get(CONTENT_RANGE)
+                .and_then(|v| v.to_str().ok()).unwrap_or("");
+            if actual != expected_range {
                 return Err(DownloadError::InvalidRange);
             }
 
-            let mut output = std::fs::OpenOptions::new().write(true).open(&destination)?;
+            let mut output = OpenOptions::new().write(true).open(path)?;
             output.seek(SeekFrom::Start(start))?;
             let copied = io::copy(&mut response, &mut output)?;
-            if copied != end - start + 1 {
+            if copied != expected_len {
                 return Err(DownloadError::InvalidRange);
             }
             output.flush()?;
             Ok(())
-        }));
-    }
+        })();
 
-    for worker in workers {
-        worker.join().map_err(|_| DownloadError::WorkerPanicked)??;
+        match result {
+            Ok(()) => return Ok(()),
+            Err(error) => last_error = Some(error),
+        }
+        if attempt + 1 < MAX_ATTEMPTS {
+            thread::sleep(Duration::from_millis(250_u64 << attempt));
+        }
     }
-    Ok(())
+    Err(last_error.unwrap_or(DownloadError::InvalidRange))
 }
 
-fn sequential(client: &Client, url: &str, path: &Path) -> Result<(), DownloadError> {
-    let mut response = client.get(url).send()?.error_for_status()?;
-    let mut file = File::create(path)?;
+fn parse_content_range_total(response: &Response) -> Option<u64> {
+    let value = response.headers().get(CONTENT_RANGE)?.to_str().ok()?;
+    let (_, total) = value.strip_prefix("bytes ")?.split_once('/')?;
+    if total == "*" { return None; }
+    total.parse().ok()
+}
+
+fn sequential(
+    client: &Client,
+    url: &str,
+    part_path: &Path,
+    destination: &Path,
+) -> Result<(), DownloadError> {
+    let response = client.get(url).send()?;
+    sequential_response(response, part_path, destination)
+}
+
+fn sequential_response(
+    response: Response,
+    part_path: &Path,
+    destination: &Path,
+) -> Result<(), DownloadError> {
+    let mut response = response.error_for_status()?;
+    let mut file = File::create(part_path)?;
     io::copy(&mut response, &mut file)?;
     file.flush()?;
+    drop(file);
+    promote_part_file(part_path, destination)
+}
+
+fn part_path(destination: &Path) -> PathBuf {
+    let mut name = destination.as_os_str().to_os_string();
+    name.push(".susu-part");
+    PathBuf::from(name)
+}
+
+fn promote_part_file(part_path: &Path, destination: &Path) -> Result<(), DownloadError> {
+    if destination.exists() {
+        fs::remove_file(destination)?;
+    }
+    fs::rename(part_path, destination)?;
     Ok(())
 }
