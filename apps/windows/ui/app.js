@@ -108,12 +108,21 @@ const listenersReady = Promise.all([
   statusNode.textContent = result.ok ? "最近一次下载已完成" : "下载失败：" + result.error;
   })
 ]);
-listenersReady.then(async () => {
+let drainingBrowserTasks = false;
+async function drainBrowserTasks() {
+  if (drainingBrowserTasks) return;
+  drainingBrowserTasks = true;
   try {
     const pending = await invoke("drain_browser_tasks");
     for (const item of pending) void begin(item);
   } catch (error) {
     statusNode.textContent = "读取浏览器待处理任务失败：" + error;
+  } finally {
+    drainingBrowserTasks = false;
   }
+}
+listenersReady.then(async () => {
+  await drainBrowserTasks();
+  window.setInterval(() => { void drainBrowserTasks(); }, 1000);
 });
 statusNode.textContent = "HTTP 下载引擎已连接";
