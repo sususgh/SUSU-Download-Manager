@@ -9,12 +9,20 @@
 - [x] Full BitTorrent feature scope documented
 
 ## Phase 2 — Download engine
-- [ ] HTTP/HTTPS request and range capability probe
-- [ ] Concurrent segment workers with adaptive limits
-- [ ] Pause, resume, retry, and crash recovery
-- [ ] Safe temporary-file management and segment merge
-- [x] Optional SHA-256 verification before destination promotion\n- [ ] Persistent segment manifest and crash recovery\n- [ ] Direct media file downloads with range-aware segmentation (1–128 ceiling)\n- [ ] Browser video/audio and image detection with explicit user-initiated handoff\n- [ ] Non-DRM HLS/DASH segment scheduling and safe assembly/remuxing\n- [ ] Image context-menu download and optional one-click image mode
+- [x] HTTP range capability probe using GET bytes=0-0
+- [x] Concurrent segment workers with strict 206 and Content-Range validation
+- [x] Bounded retry for failed segments
+- [x] Unique temporary-file staging and final promotion after completion
+- [x] Optional SHA-256 verification before destination promotion
+- [ ] Persistent segment manifest and crash recovery
+- [ ] Pause, resume, and cancel controls
+- [ ] Adaptive connection limits based on server response and throughput
+- [ ] Direct media file downloads with range-aware segmentation (1–128 ceiling)
+- [ ] Browser video/audio and image detection with explicit user-initiated handoff
+- [ ] Non-DRM HLS/DASH segment scheduling and safe assembly/remuxing
+- [ ] Image context-menu download and optional one-click image mode
 - [ ] Queue, category, and speed-limit model
+- [ ] End-to-end HTTP integration tests on Windows and Linux
 
 ## Phase 3 — Cross-platform desktop client
 - [ ] Shared Tauri 2 desktop shell for Windows and Linux
@@ -39,7 +47,7 @@
 - [ ] Piece size selection, SHA-1 v1 and/or SHA-256 v2 piece hashes, and hybrid torrent validation
 - [ ] Export generated .torrent files without automatically publishing them
 - [ ] Seed completed torrents, including upload limits and ratio controls
-- [ ] Peer/seed, tracker, DHT, upload/download speed, and availability details
+- [ ] Peer/seed, tracker/DHT state, upload/download speeds, and availability details
 - [ ] Cross-platform BT integration tests
 
 ## Phase 6 — Release
@@ -48,4 +56,4 @@
 - [ ] Automated release artifacts and checksums
 - [ ] Documentation and first stable release
 
-A feature is complete only after implementation, tests, and documentation. Documentation of a planned feature does not mean the feature is already implemented.
+A feature is complete only after implementation, tests, and documentation. A checked implementation milestone is not a claim that the full product is release-ready.
