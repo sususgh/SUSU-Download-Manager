@@ -74,8 +74,9 @@ newButton.addEventListener("click", async () => {
   await begin({ url, title: url });
 });
 
-listen("browser-task", event => { void begin(event.payload); });
-listen("download-progress", event => {
+const listenersReady = Promise.all([
+  listen("browser-task", event => { void begin(event.payload); }),
+  listen("download-progress", event => {
   const p = event.payload;
   const task = tasks.get(p.url);
   if (!task) return;
@@ -92,7 +93,7 @@ listen("download-progress", event => {
   const aggregate = [...tasks.values()].reduce((sum, item) => sum + (item.speed || 0), 0);
   speedNode.innerHTML = formatBytes(aggregate) + "<em>/s</em>";
 });
-listen("download-finished", event => {
+  listen("download-finished", event => {
   const result = event.payload;
   const task = tasks.get(result.url);
   if (task) {
@@ -105,5 +106,14 @@ listen("download-finished", event => {
   const aggregate = [...tasks.values()].reduce((sum, item) => sum + (item.speed || 0), 0);
   speedNode.innerHTML = formatBytes(aggregate) + "<em>/s</em>";
   statusNode.textContent = result.ok ? "最近一次下载已完成" : "下载失败：" + result.error;
+  })
+]);
+listenersReady.then(async () => {
+  try {
+    const pending = await invoke("drain_browser_tasks");
+    for (const item of pending) void begin(item);
+  } catch (error) {
+    statusNode.textContent = "读取浏览器待处理任务失败：" + error;
+  }
 });
 statusNode.textContent = "HTTP 下载引擎已连接";
