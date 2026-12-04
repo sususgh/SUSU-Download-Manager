@@ -40,7 +40,7 @@ fn downloads_dir() -> Result<PathBuf, String> {
 #[tauri::command]
 fn prepare_download_path(filename: String) -> Result<String, String> {
     let cleaned: String = filename.chars().map(|c| {
-        if c.is_control() || matches!(c, '/' | '\\\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') {
+        if c.is_control() || matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') {
             '_'
         } else { c }
     }).take(180).collect();
