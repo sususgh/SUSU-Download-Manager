@@ -66,11 +66,7 @@ where
         .pool_idle_timeout(Duration::from_secs(90))
         .build()?;
 
-    let head = match client
-        .head(url)
-        .header(ACCEPT_ENCODING, "identity")
-        .send()
-    {
+    let head = match client.head(url).header(ACCEPT_ENCODING, "identity").send() {
         Ok(response) if response.status().is_success() => response,
         _ => return sequential(&client, url, destination.as_ref(), &progress),
     };
@@ -140,9 +136,7 @@ where
                     }
 
                     // Every worker writes only its assigned byte interval.
-                    let mut output = std::fs::OpenOptions::new()
-                        .write(true)
-                        .open(&destination)?;
+                    let mut output = std::fs::OpenOptions::new().write(true).open(&destination)?;
                     output.seek(SeekFrom::Start(start))?;
                     let mut written = 0_u64;
                     let mut buffer = [0_u8; BUFFER_SIZE];
