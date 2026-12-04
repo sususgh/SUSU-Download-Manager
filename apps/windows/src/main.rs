@@ -1,8 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use serde::Deserialize;
-use std::{fs, path::PathBuf};
-use tauri::{Emitter, Manager};
+use std::{fs, path::PathBuf, thread};
+use tauri::Emitter;
 
 #[derive(Debug, Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
