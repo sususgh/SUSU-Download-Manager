@@ -1,10 +1,10 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use serde::Deserialize;
-use std::{fs, path::PathBuf, thread, time::Duration};
+use std::{fs, path::PathBuf};
 use tauri::{Emitter, Manager};
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 struct BrowserTask {
     url: String,
@@ -71,6 +71,36 @@ fn prepare_download_path(filename: String) -> Result<String, String> {
 }
 
 #[tauri::command]
+fn drain_browser_tasks() -> Result<Vec<BrowserTask>, String> {
+    let Some(inbox) = inbox_dir() else {
+        return Ok(Vec::new());
+    };
+    if !inbox.exists() {
+        return Ok(Vec::new());
+    }
+    let entries = fs::read_dir(&inbox).map_err(|e| format!("Cannot read browser task inbox: {e}"))?;
+    let mut tasks = Vec::new();
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|s| s.to_str()) != Some("json") {
+            continue;
+        }
+        let parsed = fs::read(&path)
+            .map_err(|e| format!("Cannot read queued browser task: {e}"))
+            .and_then(|bytes| serde_json::from_slice::<BrowserTask>(&bytes).map_err(|e| e.to_string()));
+        match parsed {
+            Ok(task) => tasks.push(task),
+            Err(error) => {
+                let _ = fs::remove_file(&path);
+                return Err(format!("Discarded invalid browser task: {error}"));
+            }
+        }
+        let _ = fs::remove_file(path);
+    }
+    Ok(tasks)
+}
+
+#[tauri::command]
 fn start_download(app: tauri::AppHandle, url: String, destination: String, connections: usize) -> Result<(), String> {
     if !(url.starts_with("https://") || url.starts_with("http://")) {
         return Err("Only direct HTTP and HTTPS URLs are supported.".into());
@@ -108,35 +138,11 @@ fn start_download(app: tauri::AppHandle, url: String, destination: String, conne
 
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![start_download, prepare_download_path])
-        .setup(|app| {
-            let handle = app.handle().clone();
-            if let Some(inbox) = inbox_dir() {
-                thread::spawn(move || loop {
-                    if let Ok(entries) = fs::read_dir(&inbox) {
-                        for entry in entries.flatten() {
-                            let path = entry.path();
-                            if path.extension().and_then(|s| s.to_str()) != Some("json") {
-                                continue;
-                            }
-                            if let Ok(bytes) = fs::read(&path) {
-                                if let Ok(task) = serde_json::from_slice::<BrowserTask>(&bytes) {
-                                    let _ = handle.emit("browser-task", serde_json::json!({
-                                        "url": task.url,
-                                        "pageUrl": task.page_url,
-                                        "title": task.title,
-                                        "kind": task.kind
-                                    }));
-                                }
-                            }
-                            let _ = fs::remove_file(path);
-                        }
-                    }
-                    thread::sleep(Duration::from_millis(750));
-                });
-            }
-            Ok(())
-        })
+        .invoke_handler(tauri::generate_handler![
+            start_download,
+            prepare_download_path,
+            drain_browser_tasks
+        ])
         .run(tauri::generate_context!())
         .expect("error while running SUSU Download Manager");
 }
