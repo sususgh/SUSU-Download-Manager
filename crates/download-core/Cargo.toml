@@ -9,5 +9,5 @@ description = "Core download planning primitives for SUSU Download Manager"
 [lib]
 path = "src/lib.rs"
 
-[dependencies]
+[dependencies]\nsha2 = "0.10"
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls"] }
