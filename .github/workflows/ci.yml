@@ -62,3 +62,4 @@ jobs:
           node --check extension/service-worker.js
           node --check extension/content.js
           node --check extension/popup.js
+          node --check apps/windows/ui/app.js
