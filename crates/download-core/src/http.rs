@@ -1,21 +1,20 @@
 //! Resilient concurrent HTTP(S) downloader.
 //!
 //! Range mode is enabled only after a real GET range probe succeeds. Servers that
-//! ignore Range, omit a usable Content-Range, or do not expose a known length use
-//! the sequential path instead. Partial data is written to a sibling .susu-part
-//! file and is promoted to the destination only after every segment succeeds.
+//! ignore Range or return inconsistent metadata use the sequential path. Data is
+//! written to a unique sibling temporary file and published only after completion.
 
 use crate::plan_segments;
 use reqwest::blocking::{Client, Response};
 use reqwest::header::{ACCEPT_ENCODING, CONTENT_RANGE, RANGE};
-use sha2::{Digest, Sha256};
 use reqwest::StatusCode;
+use sha2::{Digest, Sha256};
 use std::{
     fs::{self, File, OpenOptions},
     io::{self, Read, Seek, SeekFrom, Write},
     path::{Path, PathBuf},
-    thread,
     sync::atomic::{AtomicU64, Ordering},
+    thread,
     time::Duration,
 };
 
@@ -33,40 +32,75 @@ pub enum DownloadError {
 }
 
 impl From<reqwest::Error> for DownloadError {
-    fn from(error: reqwest::Error) -> Self { Self::Http(error) }
-}
-impl From<io::Error> for DownloadError {
-    fn from(error: io::Error) -> Self { Self::Io(error) }
+    fn from(error: reqwest::Error) -> Self {
+        Self::Http(error)
+    }
 }
 
-/// Downloads a directly accessible HTTP(S) resource. Connections are clamped by
-/// the shared planner to 1..=128. Range support is verified with GET bytes=0-0;
-/// each worker independently validates HTTP 206 and its exact Content-Range.
+impl From<io::Error> for DownloadError {
+    fn from(error: io::Error) -> Self {
+        Self::Io(error)
+    }
+}
+
+/// Downloads a directly accessible HTTP(S) resource.
 pub fn download_http(
     url: &str,
     destination: impl AsRef<Path>,
     connections: usize,
 ) -> Result<(), DownloadError> {
-    let destination = destination.as_ref();
+    download_http_impl(url, destination.as_ref(), connections, None)
+}
+
+/// Downloads a resource and verifies its SHA-256 digest before publishing it.
+/// The expected digest must be exactly 64 hexadecimal characters.
+pub fn download_http_verified(
+    url: &str,
+    destination: impl AsRef<Path>,
+    connections: usize,
+    expected_sha256: &str,
+) -> Result<(), DownloadError> {
+    if expected_sha256.len() != 64 || !expected_sha256.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(DownloadError::InvalidChecksum);
+    }
+    download_http_impl(url, destination.as_ref(), connections, Some(expected_sha256))
+}
+
+fn download_http_impl(
+    url: &str,
+    destination: &Path,
+    connections: usize,
+    expected_sha256: Option<&str>,
+) -> Result<(), DownloadError> {
     let part_path = part_path(destination);
     let client = Client::builder()
-        .user_agent("SUSU-Download-Manager/0.2")
+        .user_agent("SUSU-Download-Manager/0.3")
         .connect_timeout(Duration::from_secs(15))
+        // A total request timeout would incorrectly abort large, otherwise healthy files.
         .read_timeout(Duration::from_secs(30))
         .pool_idle_timeout(Duration::from_secs(90))
         .build()?;
 
-    let probe = client.get(url).header(ACCEPT_ENCODING, "identity").header(RANGE, "bytes=0-0").send()?;
+    let probe = client
+        .get(url)
+        .header(ACCEPT_ENCODING, "identity")
+        .header(RANGE, "bytes=0-0")
+        .send()?;
+
     if probe.status() != StatusCode::PARTIAL_CONTENT {
         return sequential_response(probe, &part_path, destination, expected_sha256);
     }
+
     let total = match parse_content_range_total(&probe) {
         Some(total) if total > 0 => total,
-        _ => return sequential(&client, url, &part_path, destination),
+        _ => return sequential(&client, url, &part_path, destination, expected_sha256),
     };
     let expected_probe = format!("bytes 0-0/{total}");
-    let actual_probe = probe.headers().get(CONTENT_RANGE)
-        .and_then(|v| v.to_str().ok()).unwrap_or("");
+    let actual_probe = probe
+        .headers()
+        .get(CONTENT_RANGE)
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or("");
     if actual_probe != expected_probe {
         return sequential(&client, url, &part_path, destination, expected_sha256);
     }
@@ -74,7 +108,7 @@ pub fn download_http(
 
     let segments = plan_segments(total, connections);
     if segments.len() <= 1 {
-        return sequential(&client, url, &part_path, destination);
+        return sequential(&client, url, &part_path, destination, expected_sha256);
     }
 
     let file = File::create(&part_path)?;
@@ -87,7 +121,14 @@ pub fn download_http(
         let url = url.to_owned();
         let path = part_path.clone();
         workers.push(thread::spawn(move || {
-            fetch_segment(&client, &url, &path, *segment.bytes.start(), *segment.bytes.end(), total)
+            fetch_segment(
+                &client,
+                &url,
+                &path,
+                *segment.bytes.start(),
+                *segment.bytes.end(),
+                total,
+            )
         }));
     }
 
@@ -100,13 +141,13 @@ pub fn download_http(
             _ => {}
         }
     }
+
     if let Some(error) = first_error {
         let _ = fs::remove_file(&part_path);
         return Err(error);
     }
 
-    promote_part_file(&part_path, destination, expected_sha256)?;
-    Ok(())
+    promote_part_file(&part_path, destination, expected_sha256)
 }
 
 fn fetch_segment(
@@ -123,14 +164,20 @@ fn fetch_segment(
 
     for attempt in 0..MAX_ATTEMPTS {
         let result = (|| {
-            let mut response = client.get(url)
-                .header(ACCEPT_ENCODING, "identity")\n                .header(RANGE, format!("bytes={start}-{end}"))
+            let mut response = client
+                .get(url)
+                .header(ACCEPT_ENCODING, "identity")
+                .header(RANGE, format!("bytes={start}-{end}"))
                 .send()?;
+
             if response.status() != StatusCode::PARTIAL_CONTENT {
                 return Err(DownloadError::InvalidRange);
             }
-            let actual = response.headers().get(CONTENT_RANGE)
-                .and_then(|v| v.to_str().ok()).unwrap_or("");
+            let actual = response
+                .headers()
+                .get(CONTENT_RANGE)
+                .and_then(|value| value.to_str().ok())
+                .unwrap_or("");
             if actual != expected_range {
                 return Err(DownloadError::InvalidRange);
             }
@@ -153,13 +200,16 @@ fn fetch_segment(
             thread::sleep(Duration::from_millis(250_u64 << attempt));
         }
     }
+
     Err(last_error.unwrap_or(DownloadError::InvalidRange))
 }
 
 fn parse_content_range_total(response: &Response) -> Option<u64> {
     let value = response.headers().get(CONTENT_RANGE)?.to_str().ok()?;
     let (_, total) = value.strip_prefix("bytes ")?.split_once('/')?;
-    if total == "*" { return None; }
+    if total == "*" {
+        return None;
+    }
     total.parse().ok()
 }
 
@@ -168,31 +218,54 @@ fn sequential(
     url: &str,
     part_path: &Path,
     destination: &Path,
+    expected_sha256: Option<&str>,
 ) -> Result<(), DownloadError> {
-    let response = client.get(url).send()?;
-    sequential_response(response, part_path, destination)
+    let response = client
+        .get(url)
+        .header(ACCEPT_ENCODING, "identity")
+        .send()?;
+    sequential_response(response, part_path, destination, expected_sha256)
 }
 
 fn sequential_response(
     response: Response,
     part_path: &Path,
     destination: &Path,
+    expected_sha256: Option<&str>,
 ) -> Result<(), DownloadError> {
     let mut response = response.error_for_status()?;
     let mut file = File::create(part_path)?;
     io::copy(&mut response, &mut file)?;
     file.flush()?;
     drop(file);
-    promote_part_file(part_path, destination)
+    promote_part_file(part_path, destination, expected_sha256)
 }
 
 fn part_path(destination: &Path) -> PathBuf {
     let mut name = destination.as_os_str().to_os_string();
-    name.push(".susu-part");
+    let nonce = PART_COUNTER.fetch_add(1, Ordering::Relaxed);
+    name.push(format!(".{}.{}.susu-part", std::process::id(), nonce));
     PathBuf::from(name)
 }
 
-fn promote_part_file(part_path: &Path, destination: &Path) -> Result<(), DownloadError> {
+fn promote_part_file(
+    part_path: &Path,
+    destination: &Path,
+    expected_sha256: Option<&str>,
+) -> Result<(), DownloadError> {
+    if let Some(expected) = expected_sha256 {
+        let actual = sha256_file(part_path)?;
+        if !actual.eq_ignore_ascii_case(expected) {
+            let _ = fs::remove_file(part_path);
+            return Err(DownloadError::ChecksumMismatch {
+                expected: expected.to_ascii_lowercase(),
+                actual,
+            });
+        }
+    }
+
+    // Keep existing destination data until the new download has fully completed
+    // and passed its optional checksum. Replacement semantics are platform-specific.
     if destination.exists() {
         fs::remove_file(destination)?;
     }
@@ -200,14 +273,15 @@ fn promote_part_file(part_path: &Path, destination: &Path) -> Result<(), Downloa
     Ok(())
 }
 
-
 fn sha256_file(path: &Path) -> Result<String, DownloadError> {
     let mut file = File::open(path)?;
     let mut hasher = Sha256::new();
     let mut buffer = [0_u8; 64 * 1024];
     loop {
         let read = file.read(&mut buffer)?;
-        if read == 0 { break; }
+        if read == 0 {
+            break;
+        }
         hasher.update(&buffer[..read]);
     }
     let digest = hasher.finalize();
@@ -217,18 +291,26 @@ fn sha256_file(path: &Path) -> Result<String, DownloadError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::{env, fs, time::{SystemTime, UNIX_EPOCH}};
+    use std::{
+        env, fs,
+        time::{SystemTime, UNIX_EPOCH},
+    };
 
     #[test]
     fn sha256_file_matches_known_digest() {
         let path = env::temp_dir().join(format!(
             "susu-sha256-{}-{}.tmp",
             std::process::id(),
-            SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
         ));
         fs::write(&path, b"abc").unwrap();
-        assert_eq!(sha256_file(&path).unwrap(),
-            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+        assert_eq!(
+            sha256_file(&path).unwrap(),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
         fs::remove_file(path).unwrap();
     }
 
