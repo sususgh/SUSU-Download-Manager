@@ -27,10 +27,14 @@ pub enum DownloadError {
 }
 
 impl From<reqwest::Error> for DownloadError {
-    fn from(error: reqwest::Error) -> Self { Self::Http(error) }
+    fn from(error: reqwest::Error) -> Self {
+        Self::Http(error)
+    }
 }
 impl From<io::Error> for DownloadError {
-    fn from(error: io::Error) -> Self { Self::Io(error) }
+    fn from(error: io::Error) -> Self {
+        Self::Io(error)
+    }
 }
 
 /// Compatibility entry point for callers that do not need progress updates.
@@ -62,15 +66,25 @@ where
         .pool_idle_timeout(Duration::from_secs(90))
         .build()?;
 
-    let head = match client.head(url).header(ACCEPT_ENCODING, "identity").send() {
+    let head = match client
+        .head(url)
+        .header(ACCEPT_ENCODING, "identity")
+        .send()
+    {
         Ok(response) if response.status().is_success() => response,
         _ => return sequential(&client, url, destination.as_ref(), &progress),
     };
-    let len = head.headers().get(CONTENT_LENGTH)
-        .and_then(|v| v.to_str().ok()).and_then(|v| v.parse::<u64>().ok());
-    let ranges = head.headers().get(ACCEPT_RANGES)
+    let len = head
+        .headers()
+        .get(CONTENT_LENGTH)
         .and_then(|v| v.to_str().ok())
-        .map(|v| v.eq_ignore_ascii_case("bytes")).unwrap_or(false);
+        .and_then(|v| v.parse::<u64>().ok());
+    let ranges = head
+        .headers()
+        .get(ACCEPT_RANGES)
+        .and_then(|v| v.to_str().ok())
+        .map(|v| v.eq_ignore_ascii_case("bytes"))
+        .unwrap_or(false);
     let Some(total) = len else {
         return sequential(&client, url, destination.as_ref(), &progress);
     };
@@ -84,8 +98,11 @@ where
     file.set_len(total)?;
     drop(file);
 
-    let counters = Arc::new((0..segments.len())
-        .map(|_| AtomicU64::new(0)).collect::<Vec<_>>());
+    let counters = Arc::new(
+        (0..segments.len())
+            .map(|_| AtomicU64::new(0))
+            .collect::<Vec<_>>(),
+    );
     let mut workers = Vec::new();
     for segment in segments {
         let client = client.clone();
@@ -104,7 +121,8 @@ where
                 counters[index].store(0, Ordering::Relaxed);
                 report_progress(&counters, total, &progress);
                 let result = (|| -> Result<(), DownloadError> {
-                    let mut response = client.get(&url)
+                    let mut response = client
+                        .get(&url)
                         .header(ACCEPT_ENCODING, "identity")
                         .header(RANGE, format!("bytes={start}-{end}"))
                         .send()?;
@@ -112,22 +130,28 @@ where
                         return Err(DownloadError::InvalidRange);
                     }
                     let expected_range = format!("bytes {start}-{end}/{total}");
-                    let actual_range = response.headers().get(CONTENT_RANGE)
-                        .and_then(|v| v.to_str().ok()).unwrap_or("");
+                    let actual_range = response
+                        .headers()
+                        .get(CONTENT_RANGE)
+                        .and_then(|v| v.to_str().ok())
+                        .unwrap_or("");
                     if actual_range != expected_range {
                         return Err(DownloadError::InvalidRange);
                     }
 
                     // Every worker writes only its assigned byte interval.
                     let mut output = std::fs::OpenOptions::new()
-                        .write(true).open(&destination)?;
+                        .write(true)
+                        .open(&destination)?;
                     output.seek(SeekFrom::Start(start))?;
                     let mut written = 0_u64;
                     let mut buffer = [0_u8; BUFFER_SIZE];
                     while written < expected_len {
                         let limit = (expected_len - written).min(buffer.len() as u64) as usize;
                         let count = response.read(&mut buffer[..limit])?;
-                        if count == 0 { return Err(DownloadError::InvalidRange); }
+                        if count == 0 {
+                            return Err(DownloadError::InvalidRange);
+                        }
                         output.write_all(&buffer[..count])?;
                         written += count as u64;
                         counters[index].store(written, Ordering::Relaxed);
@@ -165,30 +189,45 @@ where
         Ok(())
     } else {
         // Reset progress before the clean sequential replacement.
-        for counter in counters.iter() { counter.store(0, Ordering::Relaxed); }
+        for counter in counters.iter() {
+            counter.store(0, Ordering::Relaxed);
+        }
         progress(0, total);
         sequential(&client, url, &destination, &progress)
     }
 }
 
 fn report_progress<F>(counters: &[AtomicU64], total: u64, progress: &Arc<F>)
-where F: Fn(u64, u64) + Send + Sync + 'static {
+where
+    F: Fn(u64, u64) + Send + Sync + 'static,
+{
     let downloaded = counters.iter().map(|c| c.load(Ordering::Relaxed)).sum();
     progress(downloaded.min(total), total);
 }
 
-fn sequential<F>(client: &Client, url: &str, path: &Path, progress: &Arc<F>)
-    -> Result<(), DownloadError>
-where F: Fn(u64, u64) + Send + Sync + 'static {
-    let mut response = client.get(url)
-        .header(ACCEPT_ENCODING, "identity").send()?.error_for_status()?;
+fn sequential<F>(
+    client: &Client,
+    url: &str,
+    path: &Path,
+    progress: &Arc<F>,
+) -> Result<(), DownloadError>
+where
+    F: Fn(u64, u64) + Send + Sync + 'static,
+{
+    let mut response = client
+        .get(url)
+        .header(ACCEPT_ENCODING, "identity")
+        .send()?
+        .error_for_status()?;
     let total = response.content_length().unwrap_or(0);
     let mut file = File::create(path)?;
     let mut downloaded = 0_u64;
     let mut buffer = [0_u8; BUFFER_SIZE];
     loop {
         let count = response.read(&mut buffer)?;
-        if count == 0 { break; }
+        if count == 0 {
+            break;
+        }
         file.write_all(&buffer[..count])?;
         downloaded += count as u64;
         progress(downloaded, total);
