@@ -44,6 +44,8 @@ jobs:
           $stream.Dispose()
           $icon.Dispose()
           $bitmap.Dispose()
+      - name: Check desktop Rust formatting
+        run: cargo fmt --manifest-path apps/windows/Cargo.toml -- --check
       - name: Check Tauri desktop application
         run: cargo check --manifest-path apps/windows/Cargo.toml
 
