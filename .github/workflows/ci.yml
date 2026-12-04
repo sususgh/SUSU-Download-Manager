@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: ["**"]
   pull_request:
     branches: [main]
 
@@ -20,8 +20,8 @@ jobs:
           components: rustfmt
       - name: Check formatting
         run: cargo fmt --all -- --check
-      - name: Run tests
-        run: cargo test --workspace
+      - name: Run workspace tests
+        run: cargo test --workspace --locked
 
   desktop-windows:
     name: Windows desktop shell check
@@ -57,5 +57,8 @@ jobs:
           node-version: 22
       - name: Validate manifest JSON
         run: node -e "JSON.parse(require('fs').readFileSync('extension/manifest.json', 'utf8'))"
-      - name: Syntax check service worker
-        run: node --check extension/service-worker.js
+      - name: Syntax check all extension scripts
+        run: |
+          node --check extension/service-worker.js
+          node --check extension/content.js
+          node --check extension/popup.js
