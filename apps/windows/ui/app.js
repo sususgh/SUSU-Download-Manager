@@ -5,6 +5,23 @@ const list = document.querySelector("#task-list");
 const statusPill = document.querySelector(".engine-pill");
 const footerStatus = document.querySelector("#footer-status");
 const tasks = new Map();
+
+const themeButtons = [...document.querySelectorAll("[data-theme-choice]")];
+function setTheme(theme) {
+  const selected = theme === "tech" ? "tech" : "classic";
+  document.body.dataset.theme = selected;
+  themeButtons.forEach(button => {
+    const active = button.dataset.themeChoice === selected;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+  try { localStorage.setItem("susu-dm-theme", selected); } catch { /* storage may be unavailable */ }
+}
+themeButtons.forEach(button => button.addEventListener("click", () => setTheme(button.dataset.themeChoice)));
+let savedTheme = "classic";
+try { savedTheme = localStorage.getItem("susu-dm-theme") || "classic"; } catch { /* use default */ }
+setTheme(savedTheme);
+
 let filter = "all";
 let totalBytes = 0;
 let activeCount = 0;
