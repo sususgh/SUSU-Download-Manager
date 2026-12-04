@@ -92,7 +92,7 @@ const listenersReady = Promise.all([
   task.detail.textContent = formatBytes(p.downloaded) + (p.total > 0 ? " / " + formatBytes(p.total) : "") + " · " + formatBytes(task.speed) + "/s";
   const aggregate = [...tasks.values()].reduce((sum, item) => sum + (item.speed || 0), 0);
   speedNode.innerHTML = formatBytes(aggregate) + "<em>/s</em>";
-});
+  }),
   listen("download-finished", event => {
   const result = event.payload;
   const task = tasks.get(result.url);
