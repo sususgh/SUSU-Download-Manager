@@ -195,7 +195,10 @@ fn report_progress<F>(counters: &[AtomicU64], total: u64, progress: &Arc<F>)
 where
     F: Fn(u64, u64) + Send + Sync + 'static,
 {
-    let downloaded = counters.iter().map(|c| c.load(Ordering::Relaxed)).sum();
+    let downloaded = counters
+        .iter()
+        .map(|c| c.load(Ordering::Relaxed))
+        .sum::<u64>();
     progress(downloaded.min(total), total);
 }
 
