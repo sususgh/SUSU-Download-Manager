@@ -63,7 +63,12 @@ pub fn download_http_verified(
     if expected_sha256.len() != 64 || !expected_sha256.bytes().all(|b| b.is_ascii_hexdigit()) {
         return Err(DownloadError::InvalidChecksum);
     }
-    download_http_impl(\n        url,\n        destination.as_ref(),\n        connections,\n        Some(expected_sha256),\n    )
+    download_http_impl(
+        url,
+        destination.as_ref(),
+        connections,
+        Some(expected_sha256),
+    )
 }
 
 fn download_http_impl(
