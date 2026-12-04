@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
   "name": "SUSU Download Manager",
-  "version": "0.2.0",
-  "description": "Detect page download resources and send selected links directly to the SUSU desktop downloader.",
-  "permissions": ["activeTab", "contextMenus", "downloads", "nativeMessaging", "storage"],
+  "version": "0.3.0",
+  "description": "Integrated browser companion for detecting HTTP/HTTPS file and media requests and handing selected downloads to the SUSU desktop app.",
+  "permissions": ["activeTab", "contextMenus", "downloads", "nativeMessaging", "storage", "webRequest"],
   "host_permissions": ["http://*/*", "https://*/*"],
   "background": { "service_worker": "service-worker.js", "type": "module" },
   "action": { "default_title": "SUSU Download Manager", "default_popup": "popup.html" },
