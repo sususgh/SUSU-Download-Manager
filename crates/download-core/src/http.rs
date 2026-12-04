@@ -43,7 +43,12 @@ pub fn download_http(
         .user_agent("SUSU-Download-Manager/0.1")
         .timeout(Duration::from_secs(60))
         .build()?;
-    let head = client.head(url).send()?;
+    // Some legitimate download hosts reject HEAD or omit range metadata.
+    // Treat that as a reason to use the conservative GET path, not as a fatal error.
+    let head = match client.head(url).send() {
+        Ok(response) if response.status().is_success() => response,
+        _ => return sequential(&client, url, destination.as_ref()),
+    };
     let len = head
         .headers()
         .get(CONTENT_LENGTH)
@@ -55,10 +60,6 @@ pub fn download_http(
         .and_then(|value| value.to_str().ok())
         .map(|value| value.eq_ignore_ascii_case("bytes"))
         .unwrap_or(false);
-
-    if !head.status().is_success() {
-        return Err(DownloadError::RangeNotSupported);
-    }
     let Some(total) = len else {
         return sequential(&client, url, destination.as_ref());
     };
@@ -108,10 +109,22 @@ pub fn download_http(
         }));
     }
 
+    // A server can advertise byte ranges but still mishandle an individual
+    // ranged request (CDNs and signed URLs sometimes do this). Join every worker
+    // before falling back so no background thread can keep writing to the file.
+    let mut segmented_ok = true;
     for worker in workers {
-        worker.join().map_err(|_| DownloadError::WorkerPanicked)??;
+        match worker.join() {
+            Ok(Ok(())) => {}
+            Ok(Err(_)) | Err(_) => segmented_ok = false,
+        }
     }
-    Ok(())
+    if segmented_ok {
+        Ok(())
+    } else {
+        // Sequential GET truncates and replaces the incomplete segmented file.
+        sequential(&client, url, &destination)
+    }
 }
 
 fn sequential(client: &Client, url: &str, path: &Path) -> Result<(), DownloadError> {
