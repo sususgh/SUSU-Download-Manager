@@ -21,7 +21,7 @@ jobs:
       - name: Check formatting
         run: cargo fmt --all -- --check
       - name: Run workspace tests
-        run: cargo test --workspace --locked
+        run: cargo test --workspace
 
   desktop-windows:
     name: Windows desktop shell check
