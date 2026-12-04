@@ -2,7 +2,15 @@
 
 A cross-platform open-source download manager targeting Windows 10, Windows 11, and Linux, with Chromium browser integration and a shared Rust download engine.
 
-> **Development status:** early development. This repository is not yet a released installer. The current codebase contains the initial project structure, download segmentation planner, browser-extension scaffold, architecture notes, and CI configuration. Platform support below describes the project targets, not a claim that installers have already been built or tested on every OS.
+> **Development status:** active development; no public installer release yet. The current branch contains an HTTP/HTTPS downloader with verified byte-range segmentation, bounded segment retries, safe sequential fallback, byte-progress events, a Tauri desktop shell, a Chromium extension, and a Native Messaging inbox bridge. Browser host registration, one-click extension installation, pause/resume, crash recovery, checksums, BitTorrent, and real-world performance benchmarks are not complete. Platform support below describes targets, not a claim that every installer has passed clean-machine testing.
+
+## Current implementation status
+
+- **HTTP/HTTPS core:** supports direct downloads, byte-range segmentation when the server returns valid `206` responses, bounded retry for failed segments, sequential fallback, and byte-progress callbacks.
+- **Desktop UI:** starts direct downloads into the user's `Downloads` folder, avoids overwriting existing names, and displays task progress and estimated live speed.
+- **Browser extension:** captures request URL metadata, scans direct links and media elements, and lets the user send selected resources to the desktop app. It does not read credentials or response bodies.
+- **Browser task bridge:** validates Native Messaging messages and persists them to a local inbox; the desktop app drains the inbox after listeners are ready and polls while running.
+- **Still required:** OS-specific Native Messaging registration, extension installation/pairing wizard, pause/resume and crash recovery, checksum verification, adaptive connection tuning, end-to-end browser tests, and measured throughput tests.
 
 ## Supported platform targets
 
@@ -30,7 +38,7 @@ The desktop shell is based on Tauri 2 and Rust so the download engine can be sha
 
 - `apps/windows` — current Tauri desktop-shell scaffold; planned to become a shared cross-platform desktop app.
 - `crates/download-core` — Rust download planning primitives.
-- `extension` — Chrome / Edge extension.\n- `native-host` — Rust Native Messaging bridge; currently persists validated tasks to a local inbox pending desktop-consumer integration.
+- `extension` — Chrome / Edge extension.\n- `native-host` — Rust Native Messaging bridge; persists validated tasks to the desktop app's local inbox.
 - `docs` — architecture, platform support, BT specification, and roadmap.
 - `.github/workflows` — continuous integration.
 
@@ -51,7 +59,7 @@ Install the Tauri 2 prerequisites for your operating system before building the 
 2. Enable Developer mode.
 3. Choose **Load unpacked** and select the `extension` directory.
 
-The extension scaffold supports an explicit context-menu handoff. The Native Messaging host is implemented as an initial task-inbox bridge. The desktop inbox consumer and OS-specific host registration are still required for end-to-end downloads.
+The extension supports request metadata capture, page-resource scanning, and explicit task handoff. The desktop app can consume queued tasks and start HTTP/HTTPS downloads. The Native Messaging host still needs OS-specific registration and the extension must be installed and paired with its exact ID before the browser-to-desktop workflow works on a clean machine.
 
 ## Security and responsible sharing
 

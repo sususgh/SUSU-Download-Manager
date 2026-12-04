@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: ["**"]
   pull_request:
     branches: [main]
 
@@ -20,7 +20,7 @@ jobs:
           components: rustfmt
       - name: Check formatting
         run: cargo fmt --all -- --check
-      - name: Run tests
+      - name: Run workspace tests
         run: cargo test --workspace
 
   desktop-windows:
@@ -44,6 +44,8 @@ jobs:
           $stream.Dispose()
           $icon.Dispose()
           $bitmap.Dispose()
+      - name: Check desktop Rust formatting
+        run: cargo fmt --manifest-path apps/windows/Cargo.toml -- --check
       - name: Check Tauri desktop application
         run: cargo check --manifest-path apps/windows/Cargo.toml
 
@@ -57,5 +59,9 @@ jobs:
           node-version: 22
       - name: Validate manifest JSON
         run: node -e "JSON.parse(require('fs').readFileSync('extension/manifest.json', 'utf8'))"
-      - name: Syntax check service worker
-        run: node --check extension/service-worker.js
+      - name: Syntax check all extension scripts
+        run: |
+          node --check extension/service-worker.js
+          node --check extension/content.js
+          node --check extension/popup.js
+          node --check apps/windows/ui/app.js

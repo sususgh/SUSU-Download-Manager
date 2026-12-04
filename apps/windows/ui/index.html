@@ -1,59 +1,72 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#111827">
+  <meta name="theme-color" content="#e9eef5">
   <title>SUSU Download Manager</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="app">
-    <aside class="sidebar">
-      <div class="brand"><span class="brand-mark">S</span><div><strong>SUSU</strong><small>DOWNLOAD MANAGER</small></div></div>
-      <div class="side-label">下载管理</div>
-      <nav>
-        <a class="active" href="#"><span>▤</span> 全部任务 <b>0</b></a>
-        <a href="#"><span>↓</span> 正在下载</a>
-        <a href="#"><span>Ⅱ</span> 已暂停</a>
-        <a href="#"><span>✓</span> 已完成</a>
-        <a href="#"><span>!</span> 下载失败</a>
-      </nav>
-      <div class="side-label category-label">分类</div>
-      <nav>
-        <a href="#"><span>▧</span> 文档</a>
-        <a href="#"><span>▣</span> 视频</a>
-        <a href="#"><span>♫</span> 音乐</a>
-        <a href="#"><span>▦</span> 压缩包</a>
-        <a href="#"><span>◈</span> 程序</a>
-      </nav>
-      <div class="sidebar-bottom"><span class="status-dot"></span> 本地引擎：开发中</div>
-    </aside>
-    <main class="main">
-      <header class="topbar">
-        <div><div class="eyebrow">DOWNLOAD CENTER</div><h1>下载管理</h1></div>
-        <div class="top-actions"><span class="version">预览版 0.1.0</span><button class="settings" type="button" disabled>⚙ 设置</button></div>
-      </header>
-      <section class="toolbar">
-        <button class="primary" type="button" disabled>＋ 新建下载</button>
-        <button type="button" disabled>▶ 开始</button>
-        <button type="button" disabled>Ⅱ 暂停</button>
-        <button type="button" disabled>× 删除</button>
-        <div class="toolbar-spacer"></div>
-        <span class="engine-pill"><i></i> 下载引擎尚未接入</span>
+  <div class="window">
+    <header class="titlebar">
+      <div class="brand"><span class="brand-icon">S</span><strong>SUSU Download Manager</strong><span class="edition">下载管理器</span></div>
+      <div class="window-actions"><span class="engine-pill"><i></i> 引擎就绪</span><button aria-label="最小化">—</button><button aria-label="最大化">□</button><button aria-label="关闭">×</button></div>
+    </header>
+    <main class="workspace">
+      <aside class="sidebar">
+        <button class="add-download primary" type="button">＋ 新建下载</button>
+        <div class="side-label">下载分类</div>
+        <nav class="categories">
+          <button class="category active" data-filter="all"><span class="nav-icon">▤</span> 全部下载 <b>0</b></button>
+          <button class="category" data-filter="active"><span class="nav-icon">↓</span> 正在下载</button>
+          <button class="category" data-filter="paused"><span class="nav-icon">Ⅱ</span> 已暂停</button>
+          <button class="category" data-filter="complete"><span class="nav-icon">✓</span> 已完成</button>
+          <button class="category" data-filter="error"><span class="nav-icon">!</span> 下载失败</button>
+        </nav>
+        <div class="side-label file-label">文件类型</div>
+        <nav>
+          <button class="category" data-filter="document"><span class="nav-icon">▧</span> 文档</button>
+          <button class="category" data-filter="video"><span class="nav-icon">▣</span> 视频</button>
+          <button class="category" data-filter="music"><span class="nav-icon">♫</span> 音乐</button>
+          <button class="category" data-filter="archive"><span class="nav-icon">▦</span> 压缩文件</button>
+          <button class="category" data-filter="program"><span class="nav-icon">◈</span> 程序</button>
+        </nav>
+        <div class="sidebar-bottom"><span class="status-dot"></span> 本地下载引擎</div>
+      </aside>
+      <section class="content">
+        <div class="page-heading"><div><div class="eyebrow">DOWNLOAD CENTER</div><h1>全部下载</h1></div><div class="heading-right">
+            <div class="theme-switch" role="group" aria-label="界面风格">
+              <button type="button" class="theme-option active" data-theme-choice="classic" aria-pressed="true">经典风</button>
+              <button type="button" class="theme-option" data-theme-choice="tech" aria-pressed="false">科技风</button>
+            </div>
+            <span class="version">SUSU DM · 0.1.0</span><button class="icon-button" title="设置" disabled>⚙</button>
+          </div></div>
+        <div class="toolbar">
+          <button class="toolbar-primary add-download" type="button"><span>＋</span> 新建任务</button>
+          <button disabled><span>▶</span> 开始</button>
+          <button disabled><span>Ⅱ</span> 暂停</button>
+          <button disabled><span>×</span> 删除</button>
+          <span class="toolbar-separator"></span>
+          <button disabled><span>▣</span> 选项</button>
+          <div class="toolbar-spacer"></div>
+          <label class="search">⌕ <input id="task-search" placeholder="搜索下载任务"></label>
+        </div>
+        <div class="stats-strip">
+          <div><span>当前下载速度</span><strong id="speed-value">0 B/s</strong></div>
+          <div><span>活动任务</span><strong id="active-count">0</strong></div>
+          <div><span>累计任务</span><strong id="total-count">0</strong></div>
+          <div><span>今日下载</span><strong id="today-count">0 B</strong></div>
+        </div>
+        <section class="task-panel">
+          <div class="panel-heading"><div><h2>下载列表</h2><span id="list-caption">所有下载任务</span></div><div class="view-tools"><span>排序：</span><select id="sort-order"><option value="newest">添加时间</option><option value="name">文件名称</option></select></div></div>
+          <div class="table-wrap">
+            <div class="table-head"><span>文件名称</span><span>大小</span><span>进度</span><span>传输速度</span><span>状态</span></div>
+            <div class="empty" id="task-list"><div class="empty-art">⇩</div><strong>还没有下载任务</strong><p>点击“新建任务”，或从浏览器插件发送下载链接。</p></div>
+          </div>
+        </section>
+        <footer><span><i class="status-dot"></i> 下载引擎已连接</span><span>HTTP / HTTPS · 多连接下载</span><span id="footer-status">准备就绪</span></footer>
       </section>
-      <section class="summary">
-        <div class="metric"><span>总任务</span><strong>0</strong><small>全部下载任务</small></div>
-        <div class="metric"><span>下载速度</span><strong>— <em>MB/s</em></strong><small>等待引擎连接</small></div>
-        <div class="metric"><span>已下载</span><strong>0 <em>B</em></strong><small>累计数据</small></div>
-        <div class="metric"><span>活动连接</span><strong>0 <em>/ 128</em></strong><small>最大连接数可配置</small></div>
-      </section>
-      <section class="tasks">
-        <div class="task-heading"><div><h2>下载任务</h2><p>管理、监控和控制你的下载内容</p></div><div class="search">⌕ <span>搜索任务</span></div></div>
-        <div class="table-head"><span>文件名称</span><span>大小</span><span>进度</span><span>速度</span><span>状态</span></div>
-        <div class="empty"><div class="empty-icon">⇩</div><strong>还没有下载任务</strong><p>下载引擎接入后，你的任务将在这里显示。</p></div>
-      </section>
-      <footer><span><i class="status-dot"></i> 桌面界面已启动</span><span>HTTP 多线程上限：128 · BitTorrent：计划中</span></footer>
     </main>
   </div>
   <script src="app.js"></script>

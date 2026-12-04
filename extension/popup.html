@@ -1,13 +1,16 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SUSU 下载器</title>
 <style>
-body{width:370px;margin:0;padding:14px;background:#111827;color:#f9fafb;font:14px system-ui}
+body{width:390px;margin:0;padding:14px;background:#111827;color:#f9fafb;font:14px system-ui}
 h1{font-size:17px;margin:0 0 8px}.muted{color:#9ca3af;font-size:12px}
 button{border:0;border-radius:6px;padding:8px 11px;background:#2563eb;color:white;cursor:pointer}
-header{display:flex;justify-content:space-between;gap:8px}#items{max-height:370px;overflow:auto;margin-top:12px}
-.item{border-top:1px solid #374151;padding:9px 0}.url{font-size:11px;color:#9ca3af;overflow-wrap:anywhere;margin-top:4px}
-#status{font-size:12px;color:#93c5fd;margin-top:10px}
+button.secondary{background:#374151}header{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#items{max-height:340px;overflow:auto;margin-top:12px}.item{border-top:1px solid #374151;padding:9px 0}
+.url{font-size:11px;color:#9ca3af;overflow-wrap:anywhere;margin-top:4px}
+#status{font-size:12px;color:#93c5fd;margin-top:10px}.toggle{display:flex;align-items:center;gap:7px;margin:10px 0;color:#d1d5db;font-size:12px}
 </style></head><body>
-<h1>SUSU Download Manager</h1><div class="muted">扫描当前网页可访问的文件、图片和媒体资源。勾选后发送到电脑下载器。</div>
-<header style="margin-top:12px"><button id="scan">扫描网页</button><button id="send">发送选中任务</button></header>
-<div id="items"></div><div id="status">正在扫描…</div><script src="popup.js"></script></body></html>
+<h1>SUSU Download Manager</h1>
+<div class="muted">浏览器伴侣：嗅探当前浏览器标签页产生的 HTTP/HTTPS 请求，并扫描网页文件、图片与媒体链接。只记录 URL 元数据，不读取 Cookie、密码或响应正文。</div>
+<label class="toggle"><input id="capture" type="checkbox"> 启用 HTTP/HTTPS 请求嗅探（本地保存最近 300 条）</label>
+<header><button id="scan">扫描当前网页</button><button id="send">发送选中任务</button><button class="secondary" id="clear">清空记录</button></header>
+<div id="items"></div><div id="status">正在读取嗅探记录…</div><script src="popup.js"></script></body></html>
